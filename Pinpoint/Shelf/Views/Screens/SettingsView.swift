@@ -45,6 +45,12 @@ struct ShelfSettingsView: View {
                     }
                     .disabled(store.followsSystemScreenshotLocation)
                 }
+
+                if store.watchedFolderURL.path != systemLocationPath {
+                    Button("Send macOS screenshots here") {
+                        store.sendSystemScreenshotsToWatchedFolder()
+                    }
+                }
             }
 
             Section("Startup") {

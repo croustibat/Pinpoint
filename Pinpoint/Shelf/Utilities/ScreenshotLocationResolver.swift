@@ -2,26 +2,24 @@ import CoreFoundation
 import Foundation
 
 enum ScreenshotLocationResolver {
+    private static let domain = "com.apple.screencapture" as CFString
+    private static let key = "location" as CFString
+
+    /// Where ⌘⇧3/⌘⇧4 actually save: the `location` preference, else the Desktop
+    /// (macOS's default — it never falls back to ~/Pictures/Screenshots).
     static func currentLocation() -> URL {
-        if let location = CFPreferencesCopyAppValue(
-            "location" as CFString,
-            "com.apple.screencapture" as CFString
-        ) as? String,
+        if let location = CFPreferencesCopyAppValue(key, domain) as? String,
            location.isEmpty == false {
             return URL(fileURLWithPath: (location as NSString).expandingTildeInPath, isDirectory: true)
         }
 
-        let picturesScreenshots = FileManager.default
-            .urls(for: .picturesDirectory, in: .userDomainMask)
-            .first?
-            .appendingPathComponent("Screenshots", isDirectory: true)
-
-        if let picturesScreenshots,
-           FileManager.default.fileExists(atPath: picturesScreenshots.path) {
-            return picturesScreenshots
-        }
-
         return FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+    }
+
+    /// Makes macOS save its screenshots to `url` (same as ⌘⇧5 › Options › Other Location).
+    static func setLocation(_ url: URL) {
+        CFPreferencesSetAppValue(key, url.path as CFString, domain)
+        CFPreferencesAppSynchronize(domain)
     }
 }

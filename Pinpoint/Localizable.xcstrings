@@ -1586,6 +1586,11 @@
         "fr" : { "stringUnit" : { "state" : "translated", "value" : "Utiliser l’emplacement macOS actuel" } }
       }
     },
+    "Send macOS screenshots here" : {
+      "localizations" : {
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Envoyer les captures macOS ici" } }
+      }
+    },
     "Watched folder" : {
       "localizations" : {
         "fr" : { "stringUnit" : { "state" : "translated", "value" : "Dossier surveillé" } }
