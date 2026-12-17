@@ -612,6 +612,36 @@ enum Exporter {
         }
     }
 
+    /// `image` set on `backdrop`: padded, corners rounded, a soft shadow under
+    /// it. Returns `image` untouched for `.none`. Padding is a whole number of
+    /// pixels so the capture keeps its own pixel grid.
+    static func styled(_ image: NSImage, on backdrop: Backdrop) -> NSImage {
+        guard backdrop != .none, let gradient = NSGradient(colors: backdrop.colors) else { return image }
+        let longest = max(image.size.width, image.size.height)
+        let pad = (longest * 0.07).rounded()
+        let radius = (longest * 0.015).rounded()
+        let canvas = NSSize(width: image.size.width + pad * 2, height: image.size.height + pad * 2)
+        let frame = NSRect(x: pad, y: pad, width: image.size.width, height: image.size.height)
+
+        return drawn(size: canvas, matching: image) {
+            // -45°: first stop top-left, last bottom-right (bottom-left origin).
+            gradient.draw(in: NSRect(origin: .zero, size: canvas), angle: -45)
+            guard let cg = NSGraphicsContext.current?.cgContext else { return }
+            cg.saveGState()
+            cg.setShadow(offset: CGSize(width: 0, height: -pad * 0.15), blur: pad * 0.5,
+                         color: NSColor.black.withAlphaComponent(0.35).cgColor)
+            // A transparency layer so the shadow follows the clipped capture
+            // instead of being clipped away with it.
+            cg.beginTransparencyLayer(auxiliaryInfo: nil)
+            cg.saveGState()
+            NSBezierPath(roundedRect: frame, xRadius: radius, yRadius: radius).addClip()
+            image.draw(in: frame)
+            cg.restoreGState()
+            cg.endTransparencyLayer()
+            cg.restoreGState()
+        }
+    }
+
     /// How the legend is laid out — used to measure it *and* to draw it.
     ///
     /// One constant for both on purpose. They used to disagree: the height was
@@ -725,14 +755,15 @@ enum Exporter {
         let pixelSize: CGSize
     }
 
-    /// PNG data for the annotated image (with legend when `includeLegend`),
-    /// optionally downscaled so its longest edge is at most `maxDimension` pixels.
-    /// Pass `nil` for full native resolution.
+    /// PNG data for the annotated image (with legend when `includeLegend`, set
+    /// on `backdrop`), optionally downscaled so its longest edge is at most
+    /// `maxDimension` pixels. Pass `nil` for full native resolution.
     static func renderPNG(base: NSImage, pins: [Pin], shapes: [Markup], context: String,
                           style: PinStyle, includeLegend: Bool, preset: TaskPreset = .raw,
-                          maxDimension: CGFloat?) -> RenderedPNG? {
-        let image = exportImage(base: base, pins: pins, shapes: shapes, context: context,
-                                style: style, includeLegend: includeLegend, preset: preset)
+                          backdrop: Backdrop = .none, maxDimension: CGFloat?) -> RenderedPNG? {
+        let image = styled(exportImage(base: base, pins: pins, shapes: shapes, context: context,
+                                       style: style, includeLegend: includeLegend, preset: preset),
+                           on: backdrop)
         guard let rep = bitmapRep(of: image) else { return nil }
         let output = maxDimension.flatMap { downscaled(rep, maxDimension: $0) } ?? rep
         guard let data = output.representation(using: .png, properties: [:]) else { return nil }
@@ -744,10 +775,10 @@ enum Exporter {
     /// "Save image…", which writes the file and nothing else).
     static func pngData(base: NSImage, pins: [Pin], shapes: [Markup], context: String,
                         style: PinStyle, includeLegend: Bool, preset: TaskPreset = .raw,
-                        maxDimension: CGFloat?) -> Data? {
+                        backdrop: Backdrop = .none, maxDimension: CGFloat?) -> Data? {
         renderPNG(base: base, pins: pins, shapes: shapes, context: context,
                   style: style, includeLegend: includeLegend, preset: preset,
-                  maxDimension: maxDimension)?.data
+                  backdrop: backdrop, maxDimension: maxDimension)?.data
     }
 
     /// The bitmap behind a rendered export. `drawn(size:matching:)` builds the
