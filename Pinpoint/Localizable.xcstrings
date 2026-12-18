@@ -669,6 +669,47 @@
         "fr" : { "stringUnit" : { "state" : "translated", "value" : "Enregistrer l’image…" } }
       }
     },
+    "Background" : {
+      "localizations" : {
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Fond" } }
+      }
+    },
+    "backdrop.none" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No background" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aucun fond" } }
+      }
+    },
+    "backdrop.vermillon" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Vermilion" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Vermillon" } }
+      }
+    },
+    "backdrop.sunset" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sunset" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Coucher de soleil" } }
+      }
+    },
+    "backdrop.ocean" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ocean" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Océan" } }
+      }
+    },
+    "backdrop.forest" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Forest" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Forêt" } }
+      }
+    },
+    "backdrop.graphite" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Graphite" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Graphite" } }
+      }
+    },
     "Copy image" : {
       "localizations" : {
         "fr" : { "stringUnit" : { "state" : "translated", "value" : "Copier l’image" } }

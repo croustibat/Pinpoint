@@ -139,6 +139,8 @@ struct EditorView: View {
 
     @AppStorage(PinStyle.storageKey) private var pinStyle: PinStyle = .disc
     @AppStorage("includeLegend") private var includeLegend = true
+    /// What "Save image…" and "Copy image" set the capture on. Never the agent copy.
+    @AppStorage(Backdrop.storageKey) private var backdrop: Backdrop = .none
     /// The framing put above the user's instructions (#53). A preference rather
     /// than per-capture state: it is a way of working, and the point of the
     /// feature is not having to pick it again every time.
@@ -172,6 +174,7 @@ struct EditorView: View {
     @State private var draft: Markup?
     @State private var dragStartPosition: CGPoint?
     @State private var didCopy = false
+    @State private var didCopyImage = false
     /// Non-nil while an export failure is being shown. Copy and save used to
     /// swallow their errors and still report success.
     @State private var exportError: String?
@@ -438,7 +441,12 @@ struct EditorView: View {
             // (#48). One instance per layout pass, shared by every layer below.
             let metrics = MarkupMetrics(imageSize: image.size, fitted: fitted)
             ZStack(alignment: .topLeading) {
-                Color(nsColor: .windowBackgroundColor)
+                // A preview of the chosen backdrop's colours, not of its exact padding.
+                if backdrop == .none {
+                    Color(nsColor: .windowBackgroundColor)
+                } else {
+                    gradient(of: backdrop)
+                }
 
                 Image(nsImage: image)
                     .resizable()
@@ -945,12 +953,23 @@ struct EditorView: View {
             .tint(.pinpointVermillon)
             .keyboardShortcut("c", modifiers: [.command])
 
+            backdropPicker
+
             Button(action: save) {
                 Label(String(localized: "Save image…"), systemImage: "square.and.arrow.down")
                     .frame(maxWidth: .infinity)
             }
             .controlSize(.large)
             .keyboardShortcut("s", modifiers: [.command])
+
+            if backdrop != .none {
+                Button(action: copyImage) {
+                    Label(didCopyImage ? String(localized: "Copied!") : String(localized: "Copy image"),
+                          systemImage: didCopyImage ? "checkmark.circle.fill" : "photo.on.rectangle")
+                        .frame(maxWidth: .infinity)
+                }
+                .controlSize(.large)
+            }
 
             // The JSON as a target of its own, not a by-product of copying
             // (#52): a script being written against the contract needs a file it
@@ -967,6 +986,43 @@ struct EditorView: View {
             .keyboardShortcut("s", modifiers: [.command, .shift])
         }
         .padding(14)
+    }
+
+    /// The backdrop swatches. Only "Save image…" and "Copy image" use it.
+    private var backdropPicker: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Background")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 8) {
+                ForEach(Backdrop.allCases) { item in
+                    Button { backdrop = item } label: {
+                        Group {
+                            if item == .none {
+                                Image(systemName: "circle.slash")
+                                    .resizable()
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                Circle().fill(gradient(of: item))
+                            }
+                        }
+                        .frame(width: 20, height: 20)
+                        .padding(3)
+                        .overlay(Circle().stroke(backdrop == item ? Color.primary : .clear, lineWidth: 2))
+                        .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(item.label)
+                    .accessibilityLabel(item.label)
+                    .accessibilityAddTraits(backdrop == item ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    private func gradient(of backdrop: Backdrop) -> LinearGradient {
+        LinearGradient(colors: backdrop.colors.map { Color(nsColor: $0) },
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
     /// Picks the framing written above the instructions in the export.
@@ -1276,7 +1332,7 @@ struct EditorView: View {
         // unlike the pasteboard image which is downscaled to stay pasteable.
         guard let png = Exporter.pngData(base: image, pins: pins, shapes: shapes, context: context,
                                          style: pinStyle, includeLegend: includeLegend,
-                                         preset: taskPreset, maxDimension: nil) else {
+                                         preset: taskPreset, backdrop: backdrop, maxDimension: nil) else {
             exportError = String(localized: "The annotated image couldn’t be rendered.")
             return
         }
@@ -1289,10 +1345,33 @@ struct EditorView: View {
         onPersist(pins, shapes, context, image, axSnapshot)
     }
 
+    /// The styled image alone, for people: exactly what "Save image…" writes,
+    /// full resolution, no agent text and no handoff files.
+    private func copyImage() {
+        let failure = String(localized: "Nothing was written to the clipboard. The annotated image couldn’t be rendered.")
+        // Rendered before the clipboard is cleared, so a failed render leaves it as it was.
+        guard let png = Exporter.pngData(base: image, pins: pins, shapes: shapes, context: context,
+                                         style: pinStyle, includeLegend: includeLegend,
+                                         preset: taskPreset, backdrop: backdrop, maxDimension: nil) else {
+            exportError = failure
+            return
+        }
+        NSPasteboard.general.clearContents()
+        guard NSPasteboard.general.setData(png, forType: .png) else {
+            exportError = failure
+            return
+        }
+        onPersist(pins, shapes, context, image, axSnapshot)
+        withMotion { didCopyImage = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+            withMotion { didCopyImage = false }
+        }
+    }
+
     /// Writes the annotated capture as JSON alone, wherever the user asks.
     ///
     /// The coordinates describe the annotated image at native resolution — the
-    /// file "Save image…" writes without a legend, and `image.size` since the
+    /// file "Save image…" writes without a legend or backdrop, and `image.size` since the
     /// renderer became 1:1 with its own pixel grid (#76). The legend strip is
     /// left out of the reckoning on purpose: it only ever grows the image
     /// downwards, so every marker keeps the pixel it had, and quoting a taller
