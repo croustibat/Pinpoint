@@ -16,9 +16,21 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '0.8.0',
+    date: '2026-12-18',
+    latest: true,
+    changes: [
+      { type: 'added', text: 'Screenshots ready to share — pick a background in the editor and “Save image…” sets your capture on it, with padding, rounded corners and a soft shadow. A new “Copy image” button puts the same picture on the clipboard. Seventeen backgrounds, from simple gradients to softly lit ones like Aurora and Nebula. What goes to your agent doesn’t change: “Copy for the agent”, the handoff files and the JSON keep the plain capture, so every marker still points at the right pixel.' },
+      { type: 'added', text: 'Corners slider — from square to very round, with a live preview, to match the window you captured.' },
+      { type: 'added', text: 'Blur tool (⌘5) — drag over an area to blur it instead of blacking it out. The text underneath is left out of the copied text, the JSON and the accessibility context, just like a hidden area. For a password or a key, keep using Hide (⌘4): a solid bar gives nothing away, where a blur over a short text can sometimes be guessed.' },
+      { type: 'added', text: '“Send macOS screenshots here” in Settings ▸ Shelf — makes macOS save its own screenshots to the folder the Shelf watches.' },
+      { type: 'fixed', text: 'The Shelf now follows the folder macOS really saves to. With no location set, macOS uses the Desktop, but the Shelf could be watching an unused Pictures/Screenshots folder; and it now reads the setting macOS 27 uses.' },
+      { type: 'fixed', text: 'The editor’s toolbar no longer gets cut off in a small window: tool names turn into icons when they don’t fit.' },
+    ],
+  },
+  {
     version: '0.7.3',
     date: '2026-09-29',
-    latest: true,
     changes: [
       { type: 'added', text: 'Clean up the Shelf — a new ✨ button reviews your old screenshots before anything goes. Smart mode proposes exact duplicates, the retakes of a burst, screenshots never reopened after 30 days and anything older than 90 days; Custom mode lets you pick the age yourself. Everything is grouped by reason and ticked, untick what you want to keep, and nothing moves until you confirm — then it goes to the Trash, not into the void. Favorites, titled screenshots, the last week and images macOS didn’t take as screenshots are never proposed, so the photos on your Desktop are safe.' },
       { type: 'added', text: 'Annotate whatever is on the clipboard — ⌥⇧A, or “Annotate Clipboard Image” in the menu, opens the copied image straight in the editor, a file copied in Finder included. Nothing to annotate? A small toast says so instead of an alert stealing focus.' },
