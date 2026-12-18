@@ -16,6 +16,12 @@ enum Backdrop: String, CaseIterable, Identifiable {
 
     static let storageKey = "backdrop"
 
+    /// Corner radius of the capture on its backdrop, relative to its longest
+    /// side so the same setting looks the same on any capture.
+    static let cornersKey = "backdropCorners"
+    static let defaultCorners = 0.015
+    static let maxCorners = 0.06
+
     /// A soft spot of light. Centre in unit coordinates, bottom-left origin;
     /// radius relative to the longest side.
     private struct Glow {
