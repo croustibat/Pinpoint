@@ -3,7 +3,8 @@ import Foundation
 
 // Checks the styled export ("Save image…" / "Copy image" with a backdrop)
 // against the real `Exporter`: no backdrop changes nothing, a backdrop pads by
-// whole pixels, keeps the capture intact and rounds its corners.
+// whole pixels, keeps the capture intact and rounds its corners. Also checks
+// that a solid bar always covers a blur, whichever was drawn last.
 //
 //   scripts/verify-backdrop.sh
 
@@ -61,6 +62,25 @@ struct VerifyBackdrop {
         check(isRed(styled.colorAt(x: pad + 200, y: pad + 150)), "capture centre untouched")
         check(isRed(styled.colorAt(x: pad + 10, y: pad + 10)), "capture edge inside the corner arc kept")
         check(!isRed(styled.colorAt(x: pad, y: pad)), "capture's top-left pixel rounded off")
+
+        print("Every backdrop")
+        for backdrop in Backdrop.allCases where backdrop != .none {
+            let corners = render(base, backdrop)
+            check(corners.colorAt(x: 0, y: 0)?.alphaComponent == 1
+                  && corners.colorAt(x: 455, y: 355)?.alphaComponent == 1, "\(backdrop.rawValue) fills the canvas")
+        }
+
+        print("Blur and solid bar")
+        let bar = Markup(kind: .redaction, start: CGPoint(x: 0.2, y: 0.2), end: CGPoint(x: 0.6, y: 0.8))
+        var blur = bar
+        blur.blurred = true
+        let blurOnly = Exporter.annotatedImage(base: base, pins: [], shapes: [blur], style: .disc)
+        let both = Exporter.annotatedImage(base: base, pins: [], shapes: [bar, blur], style: .disc)
+        func centre(_ image: NSImage) -> NSColor? {
+            (image.representations.first as? NSBitmapImageRep)?.colorAt(x: 160, y: 150)
+        }
+        check(isRed(centre(blurOnly)), "a blur of a flat area keeps its colour")
+        check(!isRed(centre(both)), "the bar stays on top of a blur drawn after it")
 
         print("")
         if failures == 0 {

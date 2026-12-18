@@ -285,8 +285,8 @@ extension FileHandoff {
             /// mapped by hand, so renaming the internal enum can't silently
             /// change the contract.
             ///
-            /// A "redaction" is a region the user painted over before sharing:
-            /// its pixels are gone from the PNG, and no accessibility element
+            /// A "redaction" is a region the user painted over or blurred before
+            /// sharing: it can't be read in the PNG, and no accessibility element
             /// under it is described anywhere in this file. Its box is still
             /// given — where something was hidden is not itself a secret, and a
             /// consumer that knows a region is unreadable asks instead of

@@ -710,6 +710,90 @@
         "fr" : { "stringUnit" : { "state" : "translated", "value" : "Graphite" } }
       }
     },
+    "backdrop.peach" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Peach" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pêche" } }
+      }
+    },
+    "backdrop.amber" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Amber" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ambre" } }
+      }
+    },
+    "backdrop.candy" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Candy" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Bonbon" } }
+      }
+    },
+    "backdrop.lavender" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Lavender" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Lavande" } }
+      }
+    },
+    "backdrop.silver" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Silver" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Argent" } }
+      }
+    },
+    "backdrop.midnight" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Midnight" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Minuit" } }
+      }
+    },
+    "backdrop.aurora" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Aurora" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aurore boréale" } }
+      }
+    },
+    "backdrop.nebula" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nebula" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nébuleuse" } }
+      }
+    },
+    "backdrop.ember" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ember" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Braise" } }
+      }
+    },
+    "backdrop.lagoon" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Lagoon" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Lagon" } }
+      }
+    },
+    "backdrop.blossom" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Blossom" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pétales" } }
+      }
+    },
+    "backdrop.dawn" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Dawn" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aube" } }
+      }
+    },
+    "tool.blur" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Blur" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Flouter" } }
+      }
+    },
+    "hint.blur" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Drag over what to blur · for a password or a key, use Hide" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Faites glisser sur ce qu’il faut flouter · pour un mot de passe ou une clé, utilisez Masquer" } }
+      }
+    },
     "Copy image" : {
       "localizations" : {
         "fr" : { "stringUnit" : { "state" : "translated", "value" : "Copier l’image" } }
@@ -908,8 +992,8 @@
     },
     "export.shapes.redaction.legend" : {
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "A hidden area is a region the user painted over before sharing: its pixels are not in the image, and nothing was collected about what sat under it. Ask the user rather than guessing." } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Une zone masquée est une région que l’utilisateur a recouverte avant de partager : ses pixels ne sont pas dans l’image, et rien n’a été collecté sur ce qui se trouvait dessous. Demandez à l’utilisateur plutôt que de deviner." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "A hidden area is a region the user painted over or blurred before sharing: what it held can’t be read in the image, and nothing was collected about what sat under it. Ask the user rather than guessing." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Une zone masquée est une région que l’utilisateur a recouverte ou floutée avant de partager : son contenu n’est pas lisible dans l’image, et rien n’a été collecté sur ce qui se trouvait dessous. Demandez à l’utilisateur plutôt que de deviner." } }
       }
     },
     "export.task.heading" : {
