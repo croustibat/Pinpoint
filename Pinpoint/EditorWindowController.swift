@@ -19,7 +19,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         let imgSize = image.size
         let scale = min(1, min(maxSize.width / imgSize.width, maxSize.height / imgSize.height))
         let canvasSize = NSSize(width: imgSize.width * scale, height: imgSize.height * scale)
-        let contentSize = NSSize(width: canvasSize.width + 280, height: max(canvasSize.height, 420))
+        let contentSize = NSSize(width: canvasSize.width + 280, height: max(canvasSize.height, 520))
 
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: contentSize),

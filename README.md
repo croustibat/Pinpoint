@@ -83,7 +83,9 @@ relaunch Pinpoint once.
   key: it's blacked out in the exported image, and stripped from the copied
   text *and* the accessibility context below, not just visually covered. A
   hidden area can still be described in your own words ("my API key"), which is
-  the only thing about it that reaches the agent.
+  the only thing about it that reaches the agent. **⌘5** blurs an area instead —
+  nicer to look at, stripped from the text the same way, but keep **⌘4** for
+  real secrets.
 - **On-device OCR** — Vision reads the text sitting under each marker (an
   error message, a log line, a class name) with no network call, and can
   pre-fill a marker's note when nothing else already named the element.

@@ -16,6 +16,7 @@ xcrun swiftc -O -target "$(uname -m)-apple-macos15.0" -o "$out" \
     Pinpoint/AgentTextFormat.swift \
     Pinpoint/AXSnapshot.swift \
     Pinpoint/CaptureRecord.swift \
+    Pinpoint/Backdrop.swift \
     Pinpoint/Exporter.swift \
     Pinpoint/FileHandoff.swift \
     Pinpoint/HandoffContract.swift \

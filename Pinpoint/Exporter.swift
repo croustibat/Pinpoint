@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 
 enum Exporter {
     /// Renders the base capture with markups (redactions, arrows, rectangles)
@@ -16,7 +17,12 @@ enum Exporter {
             // canvas' scale factor, which is what makes the preview WYSIWYG.
             let metrics = MarkupMetrics(imageWidth: size.width)
             for shape in shapes.inDrawOrder {
-                drawMarkup(shape, in: size, metrics: metrics)
+                // A blur that can't be computed falls through to the solid bar.
+                if shape.isRedaction, shape.blurred, let blur = blurred(shape.rect, of: base) {
+                    drawBlur(blur, in: imageRect(shape.rect, in: size))
+                } else {
+                    drawMarkup(shape, in: size, metrics: metrics)
+                }
             }
 
             for pin in pins {
@@ -191,6 +197,62 @@ enum Exporter {
         let border = NSBezierPath(rect: inset)
         border.lineWidth = lineWidth
         border.stroke()
+    }
+
+    /// The pixels of `image` under a normalized rect (top-left origin), averaged
+    /// down to a handful of cells, then smoothed. The result is small and meant
+    /// to be stretched back over the region, by the export and by the editor's
+    /// preview alike.
+    ///
+    /// The averaging is what hides: the detail is thrown away before the
+    /// Gaussian runs, so there is nothing left to deconvolve. The Gaussian only
+    /// makes it look like a blur instead of a grid. Cells are sized in capture
+    /// pixels, since that is what text is sized in: a third of the region's
+    /// short side makes one line of text illegible at any size, and the cap
+    /// keeps a large area looking blurred rather than flat.
+    ///
+    /// Still weaker than the solid bar — averages of a short, guessable string
+    /// can be matched against candidates — which is why both exist.
+    static func blurred(_ rect: CGRect, of image: NSImage) -> CGImage? {
+        guard let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let full = CGSize(width: source.width, height: source.height)
+        let pixels = CGRect(x: rect.minX * full.width, y: rect.minY * full.height,
+                            width: rect.width * full.width, height: rect.height * full.height)
+            .integral.intersection(CGRect(origin: .zero, size: full))
+        guard !pixels.isEmpty, let region = source.cropping(to: pixels) else { return nil }
+
+        let cell = min(max(min(pixels.width, pixels.height) / 3, 24), 40)
+        let width = max(1, Int((pixels.width / cell).rounded()))
+        let height = max(1, Int((pixels.height / cell).rounded()))
+        guard let context = bitmapContext(width: width, height: height, matching: image) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(region, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let cells = context.makeImage(), let space = context.colorSpace else { return nil }
+
+        // Clamped so the edges blur into themselves, not into transparency.
+        let zoom: CGFloat = 8
+        let smooth = CIImage(cgImage: cells).clampedToExtent()
+            .transformed(by: CGAffineTransform(scaleX: zoom, y: zoom))
+            .applyingGaussianBlur(sigma: zoom * 0.6)
+        return blurContext.createCGImage(smooth, from: CGRect(x: 0, y: 0, width: CGFloat(width) * zoom,
+                                                              height: CGFloat(height) * zoom),
+                                         format: .RGBA8, colorSpace: space)
+    }
+
+    /// Kept around: creating one per blur would cost more than the blur.
+    private static let blurContext = CIContext()
+
+    /// Lays a blur over its region. `.copy`, `integral` and no antialiasing for
+    /// the reasons given on `drawRedaction`: the original pixels are replaced,
+    /// never blended with.
+    private static func drawBlur(_ blur: CGImage, in rect: NSRect) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        context.setBlendMode(.copy)
+        context.setShouldAntialias(false)
+        context.interpolationQuality = .high
+        context.draw(blur, in: rect.integral)
+        context.restoreGState()
     }
 
     /// Shifts `anchor` so the marker's badge stays fully within `size` (image
@@ -373,7 +435,7 @@ enum Exporter {
             // held — because an agent that doesn't know a region was painted
             // out would read the bar as part of the interface.
             if !mask.isEmpty {
-                lines.append(String(localized: "export.shapes.redaction.legend", defaultValue: "A hidden area is a region the user painted over before sharing: its pixels are not in the image, and nothing was collected about what sat under it. Ask the user rather than guessing."))
+                lines.append(String(localized: "export.shapes.redaction.legend", defaultValue: "A hidden area is a region the user painted over or blurred before sharing: what it held can’t be read in the image, and nothing was collected about what sat under it. Ask the user rather than guessing."))
             }
             // Said only when at least one shape actually carries a description
             // (#93) — same rule as every other legend line here: no promise of
@@ -612,6 +674,37 @@ enum Exporter {
         }
     }
 
+    /// `image` set on `backdrop`: padded, corners rounded (see
+    /// `Backdrop.cornersKey`), a soft shadow under it. Returns `image` untouched
+    /// for `.none`. Padding is a whole number of
+    /// pixels so the capture keeps its own pixel grid.
+    static func styled(_ image: NSImage, on backdrop: Backdrop,
+                       corners: Double = Backdrop.defaultCorners) -> NSImage {
+        guard backdrop != .none else { return image }
+        let longest = max(image.size.width, image.size.height)
+        let pad = (longest * 0.07).rounded()
+        let radius = (longest * corners).rounded()
+        let canvas = NSSize(width: image.size.width + pad * 2, height: image.size.height + pad * 2)
+        let frame = NSRect(x: pad, y: pad, width: image.size.width, height: image.size.height)
+
+        return drawn(size: canvas, matching: image) {
+            backdrop.draw(in: NSRect(origin: .zero, size: canvas))
+            guard let cg = NSGraphicsContext.current?.cgContext else { return }
+            cg.saveGState()
+            cg.setShadow(offset: CGSize(width: 0, height: -pad * 0.15), blur: pad * 0.5,
+                         color: NSColor.black.withAlphaComponent(0.35).cgColor)
+            // A transparency layer so the shadow follows the clipped capture
+            // instead of being clipped away with it.
+            cg.beginTransparencyLayer(auxiliaryInfo: nil)
+            cg.saveGState()
+            NSBezierPath(roundedRect: frame, xRadius: radius, yRadius: radius).addClip()
+            image.draw(in: frame)
+            cg.restoreGState()
+            cg.endTransparencyLayer()
+            cg.restoreGState()
+        }
+    }
+
     /// How the legend is laid out — used to measure it *and* to draw it.
     ///
     /// One constant for both on purpose. They used to disagree: the height was
@@ -725,14 +818,16 @@ enum Exporter {
         let pixelSize: CGSize
     }
 
-    /// PNG data for the annotated image (with legend when `includeLegend`),
-    /// optionally downscaled so its longest edge is at most `maxDimension` pixels.
-    /// Pass `nil` for full native resolution.
+    /// PNG data for the annotated image (with legend when `includeLegend`, set
+    /// on `backdrop`), optionally downscaled so its longest edge is at most
+    /// `maxDimension` pixels. Pass `nil` for full native resolution.
     static func renderPNG(base: NSImage, pins: [Pin], shapes: [Markup], context: String,
                           style: PinStyle, includeLegend: Bool, preset: TaskPreset = .raw,
+                          backdrop: Backdrop = .none, corners: Double = Backdrop.defaultCorners,
                           maxDimension: CGFloat?) -> RenderedPNG? {
-        let image = exportImage(base: base, pins: pins, shapes: shapes, context: context,
-                                style: style, includeLegend: includeLegend, preset: preset)
+        let image = styled(exportImage(base: base, pins: pins, shapes: shapes, context: context,
+                                       style: style, includeLegend: includeLegend, preset: preset),
+                           on: backdrop, corners: corners)
         guard let rep = bitmapRep(of: image) else { return nil }
         let output = maxDimension.flatMap { downscaled(rep, maxDimension: $0) } ?? rep
         guard let data = output.representation(using: .png, properties: [:]) else { return nil }
@@ -744,10 +839,11 @@ enum Exporter {
     /// "Save image…", which writes the file and nothing else).
     static func pngData(base: NSImage, pins: [Pin], shapes: [Markup], context: String,
                         style: PinStyle, includeLegend: Bool, preset: TaskPreset = .raw,
+                        backdrop: Backdrop = .none, corners: Double = Backdrop.defaultCorners,
                         maxDimension: CGFloat?) -> Data? {
         renderPNG(base: base, pins: pins, shapes: shapes, context: context,
                   style: style, includeLegend: includeLegend, preset: preset,
-                  maxDimension: maxDimension)?.data
+                  backdrop: backdrop, corners: corners, maxDimension: maxDimension)?.data
     }
 
     /// The bitmap behind a rendered export. `drawn(size:matching:)` builds the
