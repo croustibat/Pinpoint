@@ -83,6 +83,7 @@ struct VerifyOCRRedaction {
             for (label, rect) in [("the whole line", full), ("half of it", half), ("its last characters", tail)] {
                 await verify(covering: label, rect: rect, capture: capture, size: size)
             }
+            await verifyBlur(covering: "the whole line", rect: full, capture: capture, size: size)
         }
 
         await verifyAccessibilityArbitration()
@@ -234,6 +235,23 @@ struct VerifyOCRRedaction {
         check("      capture.json does not contain the secret", !json.contains(secret))
         check("      capture.json carries the recognized text as its own key",
               json.contains("\"recognizedText\""))
+    }
+
+    /// A blurred area, read straight off the exported PNG with no mask to help:
+    /// the pixels themselves must no longer carry the secret.
+    static func verifyBlur(covering label: String, rect: CGRect, capture: Capture, size: CGSize) async {
+        print("   blur over \(label):")
+        let blur = Markup(kind: .redaction, start: CGPoint(x: rect.minX, y: rect.minY),
+                          end: CGPoint(x: rect.maxX, y: rect.maxY), blurred: true)
+        let base = NSImage(cgImage: capture.image, size: size)
+        guard let png = Exporter.pngData(base: base, pins: [], shapes: [blur], context: "", style: .disc,
+                                         includeLegend: false, maxDimension: nil),
+              let exported = NSBitmapImageRep(data: png)?.cgImage else {
+            return check("      the blurred export renders", false)
+        }
+        let read = await TextRecognizer.recognize(in: exported, hiddenBy: RedactionMask([]))
+        check("      the secret can't be read off the exported pixels", !contains(read, secret))
+        check("      the ordinary line is still read", contains(read, ordinary))
     }
 
     // MARK: - The synthetic screen
