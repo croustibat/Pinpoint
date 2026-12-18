@@ -390,6 +390,12 @@ final class ScreenshotStore: ObservableObject {
         setWatchedFolder(systemURL)
     }
 
+    /// The reverse of `applyCurrentSystemScreenshotLocation`: points macOS at the watched folder.
+    func sendSystemScreenshotsToWatchedFolder() {
+        ScreenshotLocationResolver.setLocation(watchedFolderURL)
+        objectWillChange.send() // the settings read the macOS location live, not from a @Published
+    }
+
     private func performMutation(removing item: ScreenshotItem, operation: @escaping @Sendable () async throws -> Void) {
         Task {
             do {
