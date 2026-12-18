@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// Annotation tools the user can switch between in the editor.
 enum EditorTool: String, CaseIterable, Identifiable {
-    case pin, arrow, rectangle, redaction
+    case pin, arrow, rectangle, redaction, blur
 
     var id: String { rawValue }
 
@@ -14,6 +14,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .arrow: return String(localized: "Arrow")
         case .rectangle: return String(localized: "Rectangle")
         case .redaction: return String(localized: "tool.redaction", defaultValue: "Hide")
+        case .blur: return String(localized: "tool.blur", defaultValue: "Blur")
         }
     }
 
@@ -23,6 +24,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .arrow: return "arrow.up.right"
         case .rectangle: return "rectangle"
         case .redaction: return "eye.slash"
+        case .blur: return "aqi.medium"
         }
     }
 
@@ -34,6 +36,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .arrow: return "2"
         case .rectangle: return "3"
         case .redaction: return "4"
+        case .blur: return "5"
         }
     }
 
@@ -46,8 +49,15 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .pin: return nil
         case .arrow: return .arrow
         case .rectangle: return .rectangle
-        case .redaction: return .redaction
+        case .redaction, .blur: return .redaction
         }
+    }
+
+    /// Whether this tool is the one that draws `shape`. Hiding and blurring
+    /// share a kind but not their objects, so a solid bar can still be drawn
+    /// over an area that was only blurred.
+    func draws(_ shape: Markup) -> Bool {
+        markupKind == shape.kind && shape.blurred == (self == .blur)
     }
 }
 
@@ -244,7 +254,7 @@ struct EditorView: View {
             sidePanel
                 .frame(minWidth: 260, idealWidth: 280, maxWidth: 360)
         }
-        .frame(minWidth: 680, minHeight: 440)
+        .frame(minWidth: 680, minHeight: 520)
         // Reading the capture's text (#49). Keyed on everything the answer
         // depends on, so SwiftUI cancels the pass in flight and starts a fresh
         // one whenever the image is cropped, a redaction is drawn, moved,
@@ -287,19 +297,20 @@ struct EditorView: View {
                     .tint(.pinpointVermillon)
                     .keyboardShortcut(.return, modifiers: [])
             } else {
+                // Names when they fit, symbols in a narrow window: five names
+                // are wider than the canvas at its minimum, and the row would
+                // clip the first tool. Asked before the hint and the spacer.
+                //
                 // `fixedSize()` locks the segmented picker to its intrinsic
                 // width so it can't be squeezed when the trailing hint grows
                 // (e.g. switching to Rectangle). Without it, a growing hint in
                 // a narrow window shrank the picker and shifted the Crop button
                 // left — see "Drag to draw a rectangle" being the longest hint.
-                Picker("Tool", selection: $tool) {
-                    ForEach(EditorTool.allCases) { tool in
-                        Label(tool.label, systemImage: tool.symbol).tag(tool)
-                    }
+                ViewThatFits(in: .horizontal) {
+                    toolPicker { Text($0.label) }
+                    toolPicker { Image(systemName: $0.symbol).accessibilityLabel($0.label) }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                .layoutPriority(1)
                 .help(toolPickerHelp)
                 // No `accessibilityLabel` here: `labelsHidden()` only takes the
                 // picker's title off screen, VoiceOver still reads it, and a
@@ -350,6 +361,15 @@ struct EditorView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+
+    private func toolPicker(@ViewBuilder segment: @escaping (EditorTool) -> some View) -> some View {
+        Picker("Tool", selection: $tool) {
+            ForEach(EditorTool.allCases) { segment($0).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
     }
 
     /// One tooltip for the whole picker: a segmented control's segments carry no
@@ -425,9 +445,11 @@ struct EditorView: View {
                 ? String(localized: "Drag to draw a rectangle · click one to move or resize it")
                 : String(localized: "Drag to draw a rectangle")
         case .redaction:
-            return shapes.contains(where: \.isRedaction)
+            return shapes.contains(where: tool.draws)
                 ? String(localized: "hint.redaction.some", defaultValue: "Drag over what to hide · click one to move or resize it")
                 : String(localized: "hint.redaction", defaultValue: "Drag over what should never leave your Mac")
+        case .blur:
+            return String(localized: "hint.blur", defaultValue: "Drag over what to blur · for a password or a key, use Hide")
         }
     }
 
@@ -445,7 +467,7 @@ struct EditorView: View {
                 if backdrop == .none {
                     Color(nsColor: .windowBackgroundColor)
                 } else {
-                    gradient(of: backdrop)
+                    BackdropFill(backdrop: backdrop)
                 }
 
                 Image(nsImage: image)
@@ -642,6 +664,20 @@ struct EditorView: View {
             )
             .stroke(Color.pinpointVermillon, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
             .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+        case .redaction where shape.blurred:
+            // The export's own pixels, stretched the same way. The border is an
+            // editor affordance: a blur has none in the file.
+            let r = absoluteRect(shape.rect, in: fitted)
+            Group {
+                if let blur = Exporter.blurred(shape.rect, of: image) {
+                    Image(decorative: blur, scale: 1).resizable().interpolation(.high)
+                } else {
+                    Rectangle().fill(Color.pinpointRedaction)
+                }
+            }
+            .overlay(Rectangle().strokeBorder(Color.pinpointVermillon, lineWidth: selected ? width : 0))
+            .frame(width: r.width, height: r.height)
+            .position(x: r.midX, y: r.midY)
         case .redaction:
             // Square corners and a border drawn inside, exactly like
             // `Exporter.drawRedaction`: what the preview covers is what the
@@ -708,7 +744,7 @@ struct EditorView: View {
     /// overlay is modal and owns interaction.
     private func isManipulable(_ shape: Markup) -> Bool {
         guard !isCropping else { return false }
-        return tool.markupKind == shape.kind
+        return tool.draws(shape)
     }
 
     /// The clickable band along a shape's outline. Deliberately not its
@@ -994,22 +1030,23 @@ struct EditorView: View {
             Text("Background")
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
-            HStack(spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 6), spacing: 4) {
                 ForEach(Backdrop.allCases) { item in
                     Button { backdrop = item } label: {
                         Group {
                             if item == .none {
-                                Image(systemName: "circle.slash")
-                                    .resizable()
-                                    .foregroundStyle(.secondary)
+                                RoundedRectangle(cornerRadius: 5)
+                                    .strokeBorder(.tertiary)
+                                    .overlay(Image(systemName: "nosign").foregroundStyle(.secondary))
                             } else {
-                                Circle().fill(gradient(of: item))
+                                BackdropFill(backdrop: item).clipShape(RoundedRectangle(cornerRadius: 5))
                             }
                         }
-                        .frame(width: 20, height: 20)
+                        .frame(height: 20)
                         .padding(3)
-                        .overlay(Circle().stroke(backdrop == item ? Color.primary : .clear, lineWidth: 2))
-                        .contentShape(Circle())
+                        .overlay(RoundedRectangle(cornerRadius: 7)
+                            .strokeBorder(backdrop == item ? Color.primary : .clear, lineWidth: 2))
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help(item.label)
@@ -1018,11 +1055,6 @@ struct EditorView: View {
                 }
             }
         }
-    }
-
-    private func gradient(of backdrop: Backdrop) -> LinearGradient {
-        LinearGradient(colors: backdrop.colors.map { Color(nsColor: $0) },
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
     /// Picks the framing written above the instructions in the export.
@@ -1227,7 +1259,7 @@ struct EditorView: View {
         if draft == nil {
             selectedPinID = nil
             selectedShapeID = nil
-            draft = Markup(kind: kind, start: start, end: end)
+            draft = Markup(kind: kind, start: start, end: end, blurred: tool == .blur)
         } else {
             draft?.end = end
         }
@@ -1692,7 +1724,7 @@ struct EditorView: View {
                 guard shape.rect.intersects(c) else { continue }
                 newShapes.append(
                     Markup(id: shape.id, kind: shape.kind, start: clamp01(s), end: clamp01(e),
-                           note: shape.note)
+                           note: shape.note, blurred: shape.blurred)
                 )
                 continue
             }
@@ -2179,5 +2211,21 @@ struct PinMarker: View {
                 .frame(width: headDiameter, height: headDiameter)
         }
         .frame(width: headDiameter, height: metrics.pointerHeight)
+    }
+}
+
+/// A backdrop drawn by the same code as the export, stretched to fill. A view of
+/// its own so SwiftUI redraws it when the backdrop changes, not on every frame
+/// of a drag on the canvas.
+private struct BackdropFill: View {
+    let backdrop: Backdrop
+
+    var body: some View {
+        Image(nsImage: NSImage(size: NSSize(width: 480, height: 320), flipped: false) { rect in
+            backdrop.draw(in: rect)
+            return true
+        })
+        .resizable()
+        .accessibilityHidden(true)
     }
 }

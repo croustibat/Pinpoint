@@ -48,6 +48,11 @@ struct Markup: Identifiable, Equatable, Codable {
     /// redaction — and it is said by the user, never read out of the pixels.
     var note: String = ""
 
+    /// Redaction only: drawn as a heavy blur instead of the solid bar. Not a
+    /// `Kind` of its own, so the text under it is withheld exactly like the
+    /// text under a bar — see `RedactionMask`.
+    var blurred = false
+
     /// Order-independent normalized rect (for rectangle and redaction markups).
     var rect: CGRect {
         CGRect(
@@ -76,7 +81,7 @@ struct Markup: Identifiable, Equatable, Codable {
         switch kind {
         case .arrow: return "arrow.up.right"
         case .rectangle: return "rectangle"
-        case .redaction: return "eye.slash"
+        case .redaction: return blurred ? "aqi.medium" : "eye.slash"
         }
     }
 
@@ -133,7 +138,8 @@ struct Markup: Identifiable, Equatable, Codable {
 }
 
 extension Markup {
-    /// Decodes a markup, tolerating a file written before `note` existed (#93).
+    /// Decodes a markup, tolerating a file written before `note` (#93) or
+    /// `blurred` existed.
     ///
     /// Hand-written rather than left to the synthesized initializer, which
     /// would `decode` a non-optional `String` and throw on every markup
@@ -152,12 +158,15 @@ extension Markup {
         self.start = try container.decode(CGPoint.self, forKey: .start)
         self.end = try container.decode(CGPoint.self, forKey: .end)
         self.note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
+        self.blurred = try container.decodeIfPresent(Bool.self, forKey: .blurred) ?? false
     }
 }
 
 extension Array where Element == Markup {
     /// The shapes in the order they must be drawn: redactions first, then
-    /// everything else.
+    /// everything else. Among redactions, blurs go under solid bars: a blur is
+    /// computed from the capture, so drawn last it would smear back what a bar
+    /// had covered.
     ///
     /// One definition for both surfaces — the editor canvas and `Exporter` —
     /// so the preview and the exported image stack them identically. The order
@@ -166,6 +175,7 @@ extension Array where Element == Markup {
     /// redaction dropped last over a numbered marker would hide the marker
     /// itself. Markers are drawn last of all by both sides, above every shape.
     var inDrawOrder: [Markup] {
-        filter(\.isRedaction) + filter { !$0.isRedaction }
+        filter { $0.isRedaction && $0.blurred } + filter { $0.isRedaction && !$0.blurred }
+            + filter { !$0.isRedaction }
     }
 }

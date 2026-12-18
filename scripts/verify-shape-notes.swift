@@ -77,6 +77,8 @@ struct VerifyShapeNotes {
         check("both shapes came back", records.first?.shapes.count == 2)
         check("a shape with no stored description reads as having none",
               records.first?.shapes.allSatisfy { $0.note.isEmpty && $0.trimmedNote == nil } == true)
+        check("a hidden area recorded before blurs existed stays a solid bar",
+              records.first?.shapes.allSatisfy { !$0.blurred } == true)
         // The stored coordinates, not the derived `rect`: 0.3 − 0.1 is not 0.2
         // in binary floating point, and a check that says so is a check about
         // Swift rather than about this field.
@@ -92,12 +94,14 @@ struct VerifyShapeNotes {
 
         // And the other direction: what this version writes, this version reads.
         let written = [Markup(kind: .arrow, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 1, y: 1),
-                              note: "  the arrow points at the wrong row  ")]
+                              note: "  the arrow points at the wrong row  "),
+                       Markup(kind: .redaction, start: .zero, end: CGPoint(x: 1, y: 1), blurred: true)]
         let round = (try? JSONEncoder().encode(written)).flatMap {
             try? JSONDecoder().decode([Markup].self, from: $0)
         }
         check("a description survives a save and a reload",
               round?.first?.note == "  the arrow points at the wrong row  ")
+        check("a blur survives a save and a reload", round?.last?.blurred == true)
         check("it is trimmed only where it is read, never where it is stored",
               round?.first?.trimmedNote == "the arrow points at the wrong row")
     }
