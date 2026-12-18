@@ -33,9 +33,10 @@ struct VerifyBackdrop {
         return image
     }
 
-    static func render(_ base: NSImage, _ backdrop: Backdrop) -> NSBitmapImageRep {
+    static func render(_ base: NSImage, _ backdrop: Backdrop,
+                       corners: Double = Backdrop.defaultCorners) -> NSBitmapImageRep {
         let png = Exporter.renderPNG(base: base, pins: [], shapes: [], context: "", style: .disc,
-                                     includeLegend: false, backdrop: backdrop, maxDimension: nil)!
+                                     includeLegend: false, backdrop: backdrop, corners: corners, maxDimension: nil)!
         return NSBitmapImageRep(data: png.data)!
     }
 
@@ -62,6 +63,17 @@ struct VerifyBackdrop {
         check(isRed(styled.colorAt(x: pad + 200, y: pad + 150)), "capture centre untouched")
         check(isRed(styled.colorAt(x: pad + 10, y: pad + 10)), "capture edge inside the corner arc kept")
         check(!isRed(styled.colorAt(x: pad, y: pad)), "capture's top-left pixel rounded off")
+
+        print("Corners")
+        let square = render(base, .ocean, corners: 0)
+        check(isRed(square.colorAt(x: pad, y: pad)) && isRed(square.colorAt(x: pad + 399, y: pad + 299)),
+              "none: the capture keeps its corner pixels")
+        let round = render(base, .ocean, corners: Backdrop.maxCorners)
+        // Radius 24: (6, 6) is outside the arc, where the default radius 6 keeps it.
+        check(!isRed(round.colorAt(x: pad + 6, y: pad + 6)) && isRed(styled.colorAt(x: pad + 6, y: pad + 6)),
+              "maximum: rounds more than the default")
+        check(round.pixelsWide == styled.pixelsWide && round.pixelsHigh == styled.pixelsHigh,
+              "the image keeps its size")
 
         print("Every backdrop")
         for backdrop in Backdrop.allCases where backdrop != .none {

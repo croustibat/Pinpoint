@@ -794,6 +794,11 @@
         "fr" : { "stringUnit" : { "state" : "translated", "value" : "Faites glisser sur ce qu’il faut flouter · pour un mot de passe ou une clé, utilisez Masquer" } }
       }
     },
+    "Corners" : {
+      "localizations" : {
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Coins" } }
+      }
+    },
     "Copy image" : {
       "localizations" : {
         "fr" : { "stringUnit" : { "state" : "translated", "value" : "Copier l’image" } }

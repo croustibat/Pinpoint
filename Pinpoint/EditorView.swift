@@ -151,6 +151,7 @@ struct EditorView: View {
     @AppStorage("includeLegend") private var includeLegend = true
     /// What "Save image…" and "Copy image" set the capture on. Never the agent copy.
     @AppStorage(Backdrop.storageKey) private var backdrop: Backdrop = .none
+    @AppStorage(Backdrop.cornersKey) private var corners = Backdrop.defaultCorners
     /// The framing put above the user's instructions (#53). A preference rather
     /// than per-capture state: it is a way of working, and the point of the
     /// feature is not having to pick it again every time.
@@ -474,6 +475,12 @@ struct EditorView: View {
                     .resizable()
                     .interpolation(.high)
                     .frame(width: fitted.width, height: fitted.height)
+                    // Circular like the export's path. Square while cropping, where
+                    // the corners are what is being cropped.
+                    .clipShape(RoundedRectangle(
+                        cornerRadius: backdrop == .none || isCropping
+                            ? 0 : max(fitted.width, fitted.height) * corners,
+                        style: .circular))
                     .position(x: fitted.midX, y: fitted.midY)
                     .shadow(radius: 8, y: 2)
                     .accessibilityLabel(String(localized: "a11y.canvas.image", defaultValue: "Screenshot being annotated"))
@@ -1027,9 +1034,20 @@ struct EditorView: View {
     /// The backdrop swatches. Only "Save image…" and "Copy image" use it.
     private var backdropPicker: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Background")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+            HStack {
+                Text("Background")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if backdrop != .none {
+                    Slider(value: $corners, in: 0...Backdrop.maxCorners) {
+                        Text("Corners").font(.caption).foregroundStyle(.secondary)
+                    }
+                    .controlSize(.mini)
+                    .frame(width: 140)
+                    .accessibilityValue(Text(corners / Backdrop.maxCorners, format: .percent.precision(.fractionLength(0))))
+                }
+            }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 6), spacing: 4) {
                 ForEach(Backdrop.allCases) { item in
                     Button { backdrop = item } label: {
@@ -1364,7 +1382,8 @@ struct EditorView: View {
         // unlike the pasteboard image which is downscaled to stay pasteable.
         guard let png = Exporter.pngData(base: image, pins: pins, shapes: shapes, context: context,
                                          style: pinStyle, includeLegend: includeLegend,
-                                         preset: taskPreset, backdrop: backdrop, maxDimension: nil) else {
+                                         preset: taskPreset, backdrop: backdrop, corners: corners,
+                                         maxDimension: nil) else {
             exportError = String(localized: "The annotated image couldn’t be rendered.")
             return
         }
@@ -1384,7 +1403,8 @@ struct EditorView: View {
         // Rendered before the clipboard is cleared, so a failed render leaves it as it was.
         guard let png = Exporter.pngData(base: image, pins: pins, shapes: shapes, context: context,
                                          style: pinStyle, includeLegend: includeLegend,
-                                         preset: taskPreset, backdrop: backdrop, maxDimension: nil) else {
+                                         preset: taskPreset, backdrop: backdrop, corners: corners,
+                                         maxDimension: nil) else {
             exportError = failure
             return
         }

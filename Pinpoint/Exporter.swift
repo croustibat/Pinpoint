@@ -674,14 +674,16 @@ enum Exporter {
         }
     }
 
-    /// `image` set on `backdrop`: padded, corners rounded, a soft shadow under
-    /// it. Returns `image` untouched for `.none`. Padding is a whole number of
+    /// `image` set on `backdrop`: padded, corners rounded (see
+    /// `Backdrop.cornersKey`), a soft shadow under it. Returns `image` untouched
+    /// for `.none`. Padding is a whole number of
     /// pixels so the capture keeps its own pixel grid.
-    static func styled(_ image: NSImage, on backdrop: Backdrop) -> NSImage {
+    static func styled(_ image: NSImage, on backdrop: Backdrop,
+                       corners: Double = Backdrop.defaultCorners) -> NSImage {
         guard backdrop != .none else { return image }
         let longest = max(image.size.width, image.size.height)
         let pad = (longest * 0.07).rounded()
-        let radius = (longest * 0.015).rounded()
+        let radius = (longest * corners).rounded()
         let canvas = NSSize(width: image.size.width + pad * 2, height: image.size.height + pad * 2)
         let frame = NSRect(x: pad, y: pad, width: image.size.width, height: image.size.height)
 
@@ -821,10 +823,11 @@ enum Exporter {
     /// `maxDimension` pixels. Pass `nil` for full native resolution.
     static func renderPNG(base: NSImage, pins: [Pin], shapes: [Markup], context: String,
                           style: PinStyle, includeLegend: Bool, preset: TaskPreset = .raw,
-                          backdrop: Backdrop = .none, maxDimension: CGFloat?) -> RenderedPNG? {
+                          backdrop: Backdrop = .none, corners: Double = Backdrop.defaultCorners,
+                          maxDimension: CGFloat?) -> RenderedPNG? {
         let image = styled(exportImage(base: base, pins: pins, shapes: shapes, context: context,
                                        style: style, includeLegend: includeLegend, preset: preset),
-                           on: backdrop)
+                           on: backdrop, corners: corners)
         guard let rep = bitmapRep(of: image) else { return nil }
         let output = maxDimension.flatMap { downscaled(rep, maxDimension: $0) } ?? rep
         guard let data = output.representation(using: .png, properties: [:]) else { return nil }
@@ -836,10 +839,11 @@ enum Exporter {
     /// "Save image…", which writes the file and nothing else).
     static func pngData(base: NSImage, pins: [Pin], shapes: [Markup], context: String,
                         style: PinStyle, includeLegend: Bool, preset: TaskPreset = .raw,
-                        backdrop: Backdrop = .none, maxDimension: CGFloat?) -> Data? {
+                        backdrop: Backdrop = .none, corners: Double = Backdrop.defaultCorners,
+                        maxDimension: CGFloat?) -> Data? {
         renderPNG(base: base, pins: pins, shapes: shapes, context: context,
                   style: style, includeLegend: includeLegend, preset: preset,
-                  backdrop: backdrop, maxDimension: maxDimension)?.data
+                  backdrop: backdrop, corners: corners, maxDimension: maxDimension)?.data
     }
 
     /// The bitmap behind a rendered export. `drawn(size:matching:)` builds the
